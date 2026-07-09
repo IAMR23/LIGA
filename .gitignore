@@ -1,0 +1,56 @@
+# Build outputs
+bin/
+obj/
+dist/
+build/
+coverage/
+.angular/
+.vite/
+
+# Dependencies
+node_modules/
+packages/
+
+# Environment files
+.env
+.env.*
+!.env.example
+!backend/.env.example
+!frontend-web/.env.example
+
+# IDE and OS files
+.idea/
+.vscode/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+.DS_Store
+Thumbs.db
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Runtime storage
+storage/
+backend/storage/
+frontend-web/.env.local
+
+# Test artifacts
+TestResults/
+*.trx
+*.coverage
+playwright-report/
+test-results/
+
+# Docker volumes and local database files
+docker-data/
+*.db
+*.sqlite
+*.sqlite3
+
