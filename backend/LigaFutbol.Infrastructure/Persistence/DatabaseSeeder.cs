@@ -30,7 +30,9 @@ public sealed class DatabaseSeeder : IHostedService
         await db.Database.EnsureCreatedAsync(cancellationToken);
         await SeedRolesAsync(db, cancellationToken);
         await SeedPermissionsAsync(db, cancellationToken);
-        await SeedSuperUserAsync(db, configuration, passwordHasher, cancellationToken);
+        var superUser = await SeedSuperUserAsync(db, configuration, passwordHasher, cancellationToken);
+        await SeedReportsAsync(db, cancellationToken);
+        await SeedDemoLeagueAsync(db, superUser.Id, cancellationToken);
     }
 
     public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
@@ -98,7 +100,7 @@ public sealed class DatabaseSeeder : IHostedService
         await db.SaveChangesAsync(cancellationToken);
     }
 
-    private async Task SeedSuperUserAsync(
+    private async Task<Usuario> SeedSuperUserAsync(
         LigaFutbolDbContext db,
         IConfiguration configuration,
         IPasswordHasher passwordHasher,
@@ -128,7 +130,7 @@ public sealed class DatabaseSeeder : IHostedService
             await db.SaveChangesAsync(cancellationToken);
 
             _logger.LogInformation("Usuario SUPER_USUARIO inicial creado: {Username}", username);
-            return;
+            return user;
         }
 
         if (user.UsuarioRoles.All(x => x.RolId != superRole.Id))
@@ -136,5 +138,81 @@ public sealed class DatabaseSeeder : IHostedService
             user.UsuarioRoles.Add(new UsuarioRol { UsuarioId = user.Id, RolId = superRole.Id });
             await db.SaveChangesAsync(cancellationToken);
         }
+
+        return user;
+    }
+
+    private static async Task SeedReportsAsync(LigaFutbolDbContext db, CancellationToken cancellationToken)
+    {
+        var reports = new[]
+        {
+            ("PARTIDOS_TORNEO", "Reporte de partidos por torneo", "Partidos"),
+            ("GOLES_JUGADOR", "Reporte de goles por jugador", "Estadisticas"),
+            ("GOLES_EQUIPO", "Reporte de goles por equipo", "Estadisticas"),
+            ("TARJETAS", "Reporte de tarjetas", "Sanciones"),
+            ("SANCIONES", "Reporte de sanciones", "Sanciones"),
+            ("TABLA_POSICIONES", "Reporte de tabla de posiciones", "Estadisticas"),
+            ("VOCALIAS", "Reporte de vocalias", "Vocalia"),
+            ("ARBITRAJE", "Reporte de arbitraje", "Arbitraje"),
+            ("LOGS_INGRESO", "Reporte de logs de ingreso", "Logs"),
+            ("AUDITORIA", "Reporte de auditoria", "Logs")
+        };
+
+        foreach (var (codigo, nombre, modulo) in reports)
+        {
+            if (!await db.Reportes.AnyAsync(x => x.Codigo == codigo, cancellationToken))
+            {
+                db.Reportes.Add(new Reporte
+                {
+                    Codigo = codigo,
+                    Nombre = nombre,
+                    Descripcion = nombre,
+                    Modulo = modulo,
+                    Activo = true
+                });
+            }
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    private static async Task SeedDemoLeagueAsync(LigaFutbolDbContext db, Guid superUserId, CancellationToken cancellationToken)
+    {
+        if (await db.Torneos.AnyAsync(cancellationToken))
+        {
+            return;
+        }
+
+        var torneo = new Torneo
+        {
+            Nombre = "Torneo Apertura Demo",
+            Descripcion = "Torneo de prueba para validar el sistema",
+            FechaInicio = DateOnly.FromDateTime(DateTime.UtcNow.Date),
+            Activo = true,
+            CreatedBy = superUserId
+        };
+
+        var local = new Equipo { Torneo = torneo, Nombre = "Atletico Central", Siglas = "AC", ColorPrincipal = "#1f7a5d", CreatedBy = superUserId };
+        var visitante = new Equipo { Torneo = torneo, Nombre = "Deportivo Norte", Siglas = "DN", ColorPrincipal = "#264c7c", CreatedBy = superUserId };
+
+        db.Torneos.Add(torneo);
+        db.Equipos.AddRange(local, visitante);
+        db.Jugadores.AddRange(
+            new Jugador { Equipo = local, NombreCompleto = "Carlos Mendoza", NumeroCamiseta = 9, Posicion = "Delantero", CreatedBy = superUserId },
+            new Jugador { Equipo = local, NombreCompleto = "Luis Andrade", NumeroCamiseta = 5, Posicion = "Defensa", CreatedBy = superUserId },
+            new Jugador { Equipo = visitante, NombreCompleto = "Marco Salazar", NumeroCamiseta = 10, Posicion = "Volante", CreatedBy = superUserId },
+            new Jugador { Equipo = visitante, NombreCompleto = "Diego Paredes", NumeroCamiseta = 1, Posicion = "Arquero", CreatedBy = superUserId });
+        db.Partidos.Add(new Partido
+        {
+            Torneo = torneo,
+            EquipoLocal = local,
+            EquipoVisitante = visitante,
+            FechaProgramada = DateTime.UtcNow.AddDays(7),
+            Cancha = "Cancha Principal",
+            CreatedBy = superUserId
+        });
+        db.UsuarioTorneos.Add(new UsuarioTorneo { UsuarioId = superUserId, Torneo = torneo, RolContextual = RolSistema.SuperUsuario });
+
+        await db.SaveChangesAsync(cancellationToken);
     }
 }

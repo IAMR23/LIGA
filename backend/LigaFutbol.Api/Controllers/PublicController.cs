@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using LigaFutbol.Infrastructure.Persistence;
 
 namespace LigaFutbol.Api.Controllers;
 
@@ -8,6 +10,13 @@ namespace LigaFutbol.Api.Controllers;
 [AllowAnonymous]
 public sealed class PublicController : ControllerBase
 {
+    private readonly LigaFutbolDbContext _dbContext;
+
+    public PublicController(LigaFutbolDbContext dbContext)
+    {
+        _dbContext = dbContext;
+    }
+
     [HttpGet("onboarding")]
     public IActionResult Onboarding()
     {
@@ -20,9 +29,14 @@ public sealed class PublicController : ControllerBase
     }
 
     [HttpGet("torneos")]
-    public IActionResult TorneosPublicos()
+    public async Task<IActionResult> TorneosPublicos(CancellationToken cancellationToken)
     {
-        return Ok(Array.Empty<object>());
+        var torneos = await _dbContext.Torneos
+            .Where(x => x.Activo && !x.IsDeleted)
+            .OrderBy(x => x.Nombre)
+            .Select(x => new { x.Id, x.Nombre, x.Descripcion, x.FechaInicio, x.FechaFin })
+            .ToListAsync(cancellationToken);
+
+        return Ok(torneos);
     }
 }
-

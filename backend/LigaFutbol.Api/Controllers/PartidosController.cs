@@ -1,12 +1,92 @@
+using LigaFutbol.Application.Common.Exceptions;
+using LigaFutbol.Application.Common.Interfaces;
+using LigaFutbol.Domain.Entities;
+using LigaFutbol.Domain.Enums;
+using LigaFutbol.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace LigaFutbol.Api.Controllers;
 
+public sealed record PartidoRequest(Guid TorneoId, Guid EquipoLocalId, Guid EquipoVisitanteId, DateTime FechaProgramada, string? Cancha);
+public sealed record CambiarEstadoPartidoRequest(string Estado, string? Observacion);
+
 [ApiController]
 [Route("api/partidos")]
+[Authorize]
 public sealed class PartidosController : ControllerBase
 {
+    private readonly LigaFutbolDbContext _dbContext;
+    private readonly IUnitOfWork _unitOfWork;
+    private readonly IAuditService _auditService;
+
+    public PartidosController(LigaFutbolDbContext dbContext, IUnitOfWork unitOfWork, IAuditService auditService)
+    {
+        _dbContext = dbContext;
+        _unitOfWork = unitOfWork;
+        _auditService = auditService;
+    }
+
     [HttpGet]
-    public IActionResult Get() => Ok(Array.Empty<object>());
+    public async Task<IActionResult> Get(CancellationToken cancellationToken)
+    {
+        var partidos = await _dbContext.Partidos
+            .Include(x => x.Torneo)
+            .Include(x => x.EquipoLocal)
+            .Include(x => x.EquipoVisitante)
+            .Where(x => !x.IsDeleted)
+            .OrderByDescending(x => x.FechaProgramada)
+            .ToListAsync(cancellationToken);
+        return Ok(partidos);
+    }
+
+    [HttpPost]
+    [Authorize(Roles = "SUPER_USUARIO,ADMIN")]
+    public async Task<IActionResult> Create(PartidoRequest request, CancellationToken cancellationToken)
+    {
+        if (request.EquipoLocalId == request.EquipoVisitanteId)
+        {
+            throw new AppException("El equipo local y visitante deben ser diferentes");
+        }
+
+        await _unitOfWork.BeginTransactionAsync(cancellationToken);
+        try
+        {
+            var partido = new Partido
+            {
+                TorneoId = request.TorneoId,
+                EquipoLocalId = request.EquipoLocalId,
+                EquipoVisitanteId = request.EquipoVisitanteId,
+                FechaProgramada = request.FechaProgramada,
+                Cancha = request.Cancha
+            };
+            _dbContext.Partidos.Add(partido);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+            await _auditService.RegisterAsync("partidos", partido.Id, AuditAction.Create, valoresNuevos: partido, cancellationToken: cancellationToken);
+            await _unitOfWork.CommitAsync(cancellationToken);
+            return Ok(partido);
+        }
+        catch
+        {
+            await _unitOfWork.RollbackAsync(cancellationToken);
+            throw;
+        }
+    }
+
+    [HttpPost("{id:guid}/estado")]
+    [Authorize(Roles = "SUPER_USUARIO,ADMIN,ARBITRO,VOCAL")]
+    public async Task<IActionResult> CambiarEstado(Guid id, CambiarEstadoPartidoRequest request, CancellationToken cancellationToken)
+    {
+        var partido = await _dbContext.Partidos.FirstOrDefaultAsync(x => x.Id == id && !x.IsDeleted, cancellationToken);
+        if (partido is null) return NotFound();
+
+        var before = new { partido.Estado, partido.Observacion };
+        partido.Estado = request.Estado;
+        partido.Observacion = request.Observacion;
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+        await _auditService.RegisterAsync("partidos", partido.Id, AuditAction.Update, before, new { partido.Estado, partido.Observacion }, cancellationToken);
+        return Ok(partido);
+    }
 }
 

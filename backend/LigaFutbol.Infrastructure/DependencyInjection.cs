@@ -3,6 +3,7 @@ using LigaFutbol.Infrastructure.Audit;
 using LigaFutbol.Infrastructure.Auth;
 using LigaFutbol.Infrastructure.Logs;
 using LigaFutbol.Infrastructure.Persistence;
+using LigaFutbol.Infrastructure.Reports;
 using LigaFutbol.Infrastructure.UnitOfWork;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -23,6 +24,7 @@ public static class DependencyInjection
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IAuditService, AuditService>();
         services.AddScoped<IErrorLogService, ErrorLogService>();
+        services.AddScoped<IReportService, ReportService>();
         services.AddSingleton<IDateTimeService, DateTimeService>();
         services.AddHostedService<DatabaseSeeder>();
 
@@ -40,4 +42,3 @@ public static class DependencyInjection
         return $"Host={host};Port={port};Database={database};Username={user};Password={password}";
     }
 }
-
