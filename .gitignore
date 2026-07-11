@@ -54,3 +54,9 @@ docker-data/
 *.sqlite
 *.sqlite3
 
+.vs/
+**/.vs/
+bin/
+obj/
+**/bin/
+**/obj/
