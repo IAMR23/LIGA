@@ -3,16 +3,21 @@ import { NgModule } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
 import {
+  Activity,
   CalendarDays,
   ChevronLeft,
   CirclePlus,
+  ClipboardCheck,
   Edit3,
   Eye,
   EyeOff,
   LayoutDashboard,
+  Lock,
   LogOut,
   LucideAngularModule,
   Menu,
+  PenLine,
+  Play,
   RefreshCw,
   Search,
   Shield,
@@ -25,15 +30,20 @@ import { ForbiddenComponent } from './components/forbidden/forbidden.component';
 import { AppLayoutComponent } from './layouts/app-layout/app-layout.component';
 
 const icons = {
+  Activity,
   CalendarDays,
   ChevronLeft,
   CirclePlus,
+  ClipboardCheck,
   Edit3,
   Eye,
   EyeOff,
   LayoutDashboard,
+  Lock,
   LogOut,
   Menu,
+  PenLine,
+  Play,
   RefreshCw,
   Search,
   Shield,

@@ -44,7 +44,3 @@ Pendiente para cerrar Fase 2 por completo:
 - Implementar endpoints completos de administracion de usuarios, roles y permisos.
 - Agregar pruebas automatizadas de login, refresh token, logout y rutas protegidas.
 
-Nota:
-
-La app movil no se desarrolla en esta fase.
-

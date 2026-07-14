@@ -28,6 +28,8 @@ export class AppLayoutComponent {
     { label: 'Equipos', route: '/equipos', icon: 'shield', roles: ['SUPER_USUARIO', 'ADMIN', 'DELEGADO'] },
     { label: 'Jugadores', route: '/jugadores', icon: 'users', roles: ['SUPER_USUARIO', 'ADMIN', 'DELEGADO'] },
     { label: 'Partidos', route: '/partidos', icon: 'calendar-days' },
+    { label: 'Eventos', route: '/partido-eventos', icon: 'activity', roles: ['SUPER_USUARIO', 'ADMIN', 'ARBITRO'] },
+    { label: 'Vocalia', route: '/vocalia', icon: 'clipboard-check', roles: ['SUPER_USUARIO', 'ADMIN', 'VOCAL'] },
   ];
 
   constructor(

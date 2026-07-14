@@ -1,6 +1,6 @@
 import { Component, OnInit } from '@angular/core';
 import { FormBuilder, Validators } from '@angular/forms';
-import { finalize, forkJoin } from 'rxjs';
+import { finalize } from 'rxjs';
 import { Equipo, Jugador, JugadorRequest } from '../../../../core/models/league.model';
 import { TokenStorageService } from '../../../../core/services/token-storage.service';
 import { getApiErrorMessage } from '../../../../core/utils/http-error.util';
@@ -17,9 +17,9 @@ export class JugadoresComponent implements OnInit {
   constructor(private readonly formBuilder: FormBuilder, private readonly service: JugadoresService, private readonly equiposService: EquiposService, private readonly tokenStorage: TokenStorageService) {}
   ngOnInit(): void { this.load(); }
   get filtered(): Jugador[] { const term = this.search.trim().toLowerCase(); return term ? this.jugadores.filter((item) => `${item.nombreCompleto} ${item.documento ?? ''} ${item.equipo?.nombre ?? ''}`.toLowerCase().includes(term)) : this.jugadores; }
-  load(): void { this.loading = true; this.errorMessage = ''; forkJoin({ jugadores: this.service.list(), equipos: this.equiposService.list() }).pipe(finalize(() => { this.loading = false; })).subscribe({ next: ({ jugadores, equipos }) => { this.jugadores = jugadores; this.equipos = equipos; }, error: (error: unknown) => { this.errorMessage = getApiErrorMessage(error, 'No se pudieron cargar los jugadores.'); } }); }
-  create(): void { this.editingId = null; this.form.reset({ equipoId: this.equipos[0]?.id ?? '', nombreCompleto: '', documento: '', numeroCamiseta: null, posicion: '', activo: true }); this.formOpen = true; }
-  edit(item: Jugador): void { this.editingId = item.id; this.form.reset({ equipoId: item.equipoId, nombreCompleto: item.nombreCompleto, documento: item.documento ?? '', numeroCamiseta: item.numeroCamiseta ?? null, posicion: item.posicion ?? '', activo: item.activo }); this.formOpen = true; }
+  load(): void { this.loading = true; this.errorMessage = ''; this.service.list().pipe(finalize(() => { this.loading = false; })).subscribe({ next: (jugadores) => { this.jugadores = jugadores; }, error: (error: unknown) => { this.errorMessage = getApiErrorMessage(error, 'No se pudieron cargar los jugadores.'); } }); }
+  create(): void { this.ensureEquipos(() => { this.editingId = null; this.form.reset({ equipoId: this.equipos[0]?.id ?? '', nombreCompleto: '', documento: '', numeroCamiseta: null, posicion: '', activo: true }); this.formOpen = true; }); }
+  edit(item: Jugador): void { this.ensureEquipos(() => { this.editingId = item.id; this.form.reset({ equipoId: item.equipoId, nombreCompleto: item.nombreCompleto, documento: item.documento ?? '', numeroCamiseta: item.numeroCamiseta ?? null, posicion: item.posicion ?? '', activo: item.activo }); this.formOpen = true; }); }
   closeForm(): void { this.formOpen = false; this.errorMessage = ''; }
   save(): void {
     if (this.form.invalid) { this.form.markAllAsTouched(); return; }
@@ -28,4 +28,8 @@ export class JugadoresComponent implements OnInit {
     operation.pipe(finalize(() => { this.saving = false; })).subscribe({ next: () => { this.formOpen = false; this.load(); }, error: (error: unknown) => { this.errorMessage = getApiErrorMessage(error, 'No se pudo guardar el jugador.'); } });
   }
   remove(item: Jugador): void { if (!confirm(`Eliminar al jugador "${item.nombreCompleto}"?`)) return; this.service.delete(item.id).subscribe({ next: () => this.load(), error: (error: unknown) => { this.errorMessage = getApiErrorMessage(error, 'No se pudo eliminar el jugador.'); } }); }
+  private ensureEquipos(next: () => void): void {
+    if (this.equipos.length) { next(); return; }
+    this.equiposService.list().subscribe({ next: (equipos) => { this.equipos = equipos; next(); }, error: (error: unknown) => { this.errorMessage = getApiErrorMessage(error, 'No se pudieron cargar los equipos.'); } });
+  }
 }

@@ -17,6 +17,17 @@ public sealed record CambiarEstadoPartidoRequest(string Estado, string? Observac
 [Authorize]
 public sealed class PartidosController : ControllerBase
 {
+    private static readonly HashSet<string> EstadosPermitidos = new(StringComparer.OrdinalIgnoreCase)
+    {
+        EstadoPartido.Programado,
+        EstadoPartido.EnCurso,
+        EstadoPartido.PendienteActa,
+        EstadoPartido.Cerrado,
+        EstadoPartido.Observado,
+        EstadoPartido.Corregido,
+        EstadoPartido.Cancelado
+    };
+
     private readonly LigaFutbolDbContext _dbContext;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IAuditService _auditService;
@@ -32,6 +43,7 @@ public sealed class PartidosController : ControllerBase
     public async Task<IActionResult> Get(CancellationToken cancellationToken)
     {
         var partidos = await _dbContext.Partidos
+            .AsNoTracking()
             .Include(x => x.Torneo)
             .Include(x => x.EquipoLocal)
             .Include(x => x.EquipoVisitante)
@@ -140,17 +152,42 @@ public sealed class PartidosController : ControllerBase
     }
 
     [HttpPost("{id:guid}/estado")]
-    [Authorize(Roles = "SUPER_USUARIO,ADMIN,ARBITRO,VOCAL")]
+    [Authorize(Roles = "SUPER_USUARIO,ADMIN,ARBITRO")]
     public async Task<IActionResult> CambiarEstado(Guid id, CambiarEstadoPartidoRequest request, CancellationToken cancellationToken)
     {
         var partido = await _dbContext.Partidos.FirstOrDefaultAsync(x => x.Id == id && !x.IsDeleted, cancellationToken);
         if (partido is null) return NotFound();
 
+        var estado = request.Estado?.Trim().ToUpperInvariant() ?? string.Empty;
+        if (!EstadosPermitidos.Contains(estado))
+        {
+            throw new AppException("El estado del partido no es valido");
+        }
+        if (!User.IsInRole("SUPER_USUARIO") && !User.IsInRole("ADMIN") &&
+            estado is not EstadoPartido.EnCurso and not EstadoPartido.PendienteActa and not EstadoPartido.Cerrado and not EstadoPartido.Observado)
+        {
+            return Forbid();
+        }
+        if (partido.Estado == EstadoPartido.Cerrado && estado != EstadoPartido.Cerrado && !User.IsInRole("SUPER_USUARIO"))
+        {
+            throw new AppException("Solo el SUPER_USUARIO puede reabrir un partido cerrado");
+        }
+
         var before = new { partido.Estado, partido.Observacion };
-        partido.Estado = request.Estado;
-        partido.Observacion = request.Observacion;
-        await _unitOfWork.SaveChangesAsync(cancellationToken);
-        await _auditService.RegisterAsync("partidos", partido.Id, AuditAction.Update, before, new { partido.Estado, partido.Observacion }, cancellationToken);
-        return Ok(partido);
+        await _unitOfWork.BeginTransactionAsync(cancellationToken);
+        try
+        {
+            partido.Estado = estado;
+            partido.Observacion = string.IsNullOrWhiteSpace(request.Observacion) ? null : request.Observacion.Trim();
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+            await _auditService.RegisterAsync("partidos", partido.Id, AuditAction.Update, before, new { partido.Estado, partido.Observacion }, cancellationToken);
+            await _unitOfWork.CommitAsync(cancellationToken);
+            return Ok(partido);
+        }
+        catch
+        {
+            await _unitOfWork.RollbackAsync(cancellationToken);
+            throw;
+        }
     }
 }

@@ -43,6 +43,18 @@ const routes: Routes = [
         loadChildren: () => import('./features/jugadores/jugadores.module').then((module) => module.JugadoresModule),
       },
       { path: 'partidos', loadChildren: () => import('./features/partidos/partidos.module').then((module) => module.PartidosModule) },
+      {
+        path: 'partido-eventos',
+        canActivate: [RoleGuard],
+        data: { roles: ['SUPER_USUARIO', 'ADMIN', 'ARBITRO'] },
+        loadChildren: () => import('./features/partido-eventos/partido-eventos.module').then((module) => module.PartidoEventosModule),
+      },
+      {
+        path: 'vocalia',
+        canActivate: [RoleGuard],
+        data: { roles: ['SUPER_USUARIO', 'ADMIN', 'VOCAL'] },
+        loadChildren: () => import('./features/vocalia/vocalia.module').then((module) => module.VocaliaModule),
+      },
     ],
   },
   { path: '**', redirectTo: 'onboarding' },

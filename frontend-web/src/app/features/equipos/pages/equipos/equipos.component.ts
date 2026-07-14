@@ -1,6 +1,6 @@
 import { Component, OnInit } from '@angular/core';
 import { FormBuilder, Validators } from '@angular/forms';
-import { finalize, forkJoin } from 'rxjs';
+import { finalize } from 'rxjs';
 import { Equipo, EquipoRequest, Torneo } from '../../../../core/models/league.model';
 import { TokenStorageService } from '../../../../core/services/token-storage.service';
 import { getApiErrorMessage } from '../../../../core/utils/http-error.util';
@@ -21,13 +21,13 @@ export class EquiposComponent implements OnInit {
 
   load(): void {
     this.loading = true; this.errorMessage = '';
-    forkJoin({ equipos: this.service.list(), torneos: this.torneosService.list() }).pipe(finalize(() => { this.loading = false; })).subscribe({
-      next: ({ equipos, torneos }) => { this.equipos = equipos; this.torneos = torneos; },
+    this.service.list().pipe(finalize(() => { this.loading = false; })).subscribe({
+      next: (equipos) => { this.equipos = equipos; },
       error: (error: unknown) => { this.errorMessage = getApiErrorMessage(error, 'No se pudieron cargar los equipos.'); },
     });
   }
-  create(): void { this.editingId = null; this.form.reset({ torneoId: this.torneos[0]?.id ?? '', nombre: '', siglas: '', colorPrincipal: '#16765c', activo: true }); this.formOpen = true; }
-  edit(item: Equipo): void { this.editingId = item.id; this.form.reset({ torneoId: item.torneoId, nombre: item.nombre, siglas: item.siglas ?? '', colorPrincipal: item.colorPrincipal ?? '#16765c', activo: item.activo }); this.formOpen = true; }
+  create(): void { this.ensureTorneos(() => { this.editingId = null; this.form.reset({ torneoId: this.torneos[0]?.id ?? '', nombre: '', siglas: '', colorPrincipal: '#16765c', activo: true }); this.formOpen = true; }); }
+  edit(item: Equipo): void { this.ensureTorneos(() => { this.editingId = item.id; this.form.reset({ torneoId: item.torneoId, nombre: item.nombre, siglas: item.siglas ?? '', colorPrincipal: item.colorPrincipal ?? '#16765c', activo: item.activo }); this.formOpen = true; }); }
   closeForm(): void { this.formOpen = false; this.errorMessage = ''; }
   save(): void {
     if (this.form.invalid) { this.form.markAllAsTouched(); return; }
@@ -37,4 +37,8 @@ export class EquiposComponent implements OnInit {
     operation.pipe(finalize(() => { this.saving = false; })).subscribe({ next: () => { this.formOpen = false; this.load(); }, error: (error: unknown) => { this.errorMessage = getApiErrorMessage(error, 'No se pudo guardar el equipo.'); } });
   }
   remove(item: Equipo): void { if (!confirm(`Eliminar el equipo "${item.nombre}"?`)) return; this.service.delete(item.id).subscribe({ next: () => this.load(), error: (error: unknown) => { this.errorMessage = getApiErrorMessage(error, 'No se pudo eliminar el equipo.'); } }); }
+  private ensureTorneos(next: () => void): void {
+    if (this.torneos.length) { next(); return; }
+    this.torneosService.list().subscribe({ next: (torneos) => { this.torneos = torneos; next(); }, error: (error: unknown) => { this.errorMessage = getApiErrorMessage(error, 'No se pudieron cargar los torneos.'); } });
+  }
 }

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using LigaFutbol.Application.Common.Interfaces;
 using LigaFutbol.Domain.Entities;
 using LigaFutbol.Domain.Enums;
@@ -22,26 +23,195 @@ public sealed class DatabaseSeeder : IHostedService
 
     public async Task StartAsync(CancellationToken cancellationToken)
     {
+        var stopwatch = Stopwatch.StartNew();
         using var scope = _serviceProvider.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<LigaFutbolDbContext>();
         var configuration = scope.ServiceProvider.GetRequiredService<IConfiguration>();
         var passwordHasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher>();
 
-        await db.Database.EnsureCreatedAsync(cancellationToken);
+        var step = Stopwatch.StartNew();
+        await EnsureDatabaseCreatedAsync(db, cancellationToken);
+        LogStep("esquema", step);
+
+        if (await IsSeedCurrentAsync(db, configuration, cancellationToken))
+        {
+            LogStep("verificacion de datos base", step);
+            await WarmupPersistenceAsync(db, configuration, cancellationToken);
+            LogStep("calentamiento EF", step);
+            stopwatch.Stop();
+            _logger.LogInformation("Inicializacion de base completada en {ElapsedMs} ms", stopwatch.Elapsed.TotalMilliseconds);
+            return;
+        }
+
         await SeedRolesAsync(db, cancellationToken);
+        LogStep("roles", step);
         await SeedPermissionsAsync(db, cancellationToken);
+        LogStep("permisos", step);
         var superUser = await SeedSuperUserAsync(db, configuration, passwordHasher, cancellationToken);
+        LogStep("super usuario", step);
         await SeedReportsAsync(db, cancellationToken);
+        LogStep("reportes", step);
         await SeedDemoLeagueAsync(db, superUser.Id, cancellationToken);
+        LogStep("liga demo", step);
+        await WarmupPersistenceAsync(db, configuration, cancellationToken);
+        LogStep("calentamiento EF", step);
+        stopwatch.Stop();
+        _logger.LogInformation("Inicializacion de base completada en {ElapsedMs} ms", stopwatch.Elapsed.TotalMilliseconds);
+
+        void LogStep(string name, Stopwatch timer)
+        {
+            _logger.LogInformation("Inicializacion: {Step} en {ElapsedMs} ms", name, timer.Elapsed.TotalMilliseconds);
+            timer.Restart();
+        }
     }
 
     public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
+    private static async Task EnsureDatabaseCreatedAsync(LigaFutbolDbContext db, CancellationToken cancellationToken)
+    {
+        var connection = db.Database.GetDbConnection();
+        var closeConnection = connection.State != System.Data.ConnectionState.Open;
+
+        try
+        {
+            if (closeConnection)
+            {
+                await connection.OpenAsync(cancellationToken);
+            }
+
+            await using var command = connection.CreateCommand();
+            command.CommandText = """
+                SELECT to_regclass('public.usuarios') IS NOT NULL
+                   AND to_regclass('public.roles') IS NOT NULL
+                   AND to_regclass('public.permisos') IS NOT NULL
+                   AND to_regclass('public.rol_permisos') IS NOT NULL
+                   AND to_regclass('public.reportes') IS NOT NULL
+                   AND to_regclass('public.torneos') IS NOT NULL;
+                """;
+
+            if (await command.ExecuteScalarAsync(cancellationToken) is true)
+            {
+                return;
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch
+        {
+            // EnsureCreated provides the useful provider error when the database is unavailable.
+        }
+        finally
+        {
+            if (closeConnection && connection.State != System.Data.ConnectionState.Closed)
+            {
+                await connection.CloseAsync();
+            }
+        }
+
+        await db.Database.EnsureCreatedAsync(cancellationToken);
+    }
+
+    private static async Task<bool> IsSeedCurrentAsync(
+        LigaFutbolDbContext db,
+        IConfiguration configuration,
+        CancellationToken cancellationToken)
+    {
+        var connection = db.Database.GetDbConnection();
+        var closeConnection = connection.State != System.Data.ConnectionState.Open;
+
+        try
+        {
+            if (closeConnection)
+            {
+                await connection.OpenAsync(cancellationToken);
+            }
+
+            await using var command = connection.CreateCommand();
+            command.CommandText = """
+                SELECT
+                    (SELECT COUNT(DISTINCT nombre) FROM roles
+                     WHERE nombre IN ('SUPER_USUARIO', 'ADMIN', 'ARBITRO', 'VOCAL', 'DELEGADO', 'JUGADOR', 'PUBLICO')) = 7
+                AND (SELECT COUNT(*) FROM permisos
+                     WHERE modulo IN ('torneos', 'equipos', 'jugadores', 'partidos', 'arbitraje', 'vocalia',
+                                      'sanciones', 'pagos', 'estadisticas', 'reportes', 'logs', 'usuarios',
+                                      'roles', 'permisos', 'sync_conflictos')
+                       AND accion IN ('ver', 'crear', 'editar', 'eliminar', 'exportar', 'aprobar', 'corregir', 'cerrar', 'firmar')) >= 135
+                AND (SELECT COUNT(DISTINCT codigo) FROM reportes
+                     WHERE codigo IN ('PARTIDOS_TORNEO', 'GOLES_JUGADOR', 'GOLES_EQUIPO', 'TARJETAS', 'SANCIONES',
+                                      'TABLA_POSICIONES', 'VOCALIAS', 'ARBITRAJE', 'LOGS_INGRESO', 'AUDITORIA')) = 10
+                AND EXISTS (
+                    SELECT 1
+                    FROM usuarios u
+                    JOIN usuario_roles ur ON ur.usuario_id = u.id
+                    JOIN roles r ON r.id = ur.rol_id
+                    WHERE (u.email = @email OR u.username = @username)
+                      AND r.nombre = 'SUPER_USUARIO'
+                      AND u.activo = TRUE
+                      AND u.is_deleted = FALSE)
+                AND NOT EXISTS (
+                    SELECT 1
+                    FROM permisos p
+                    WHERE NOT EXISTS (
+                        SELECT 1
+                        FROM rol_permisos rp
+                        JOIN roles r ON r.id = rp.rol_id
+                        WHERE rp.permiso_id = p.id AND r.nombre = 'SUPER_USUARIO'))
+                AND EXISTS (SELECT 1 FROM torneos);
+                """;
+
+            AddParameter(command, "email", configuration["SUPER_USER_EMAIL"] ?? "superadmin@ligafutbol.com");
+            AddParameter(command, "username", configuration["SUPER_USER_USERNAME"] ?? "superadmin");
+            return await command.ExecuteScalarAsync(cancellationToken) is true;
+        }
+        finally
+        {
+            if (closeConnection && connection.State != System.Data.ConnectionState.Closed)
+            {
+                await connection.CloseAsync();
+            }
+        }
+    }
+
+    private static void AddParameter(System.Data.Common.DbCommand command, string name, object value)
+    {
+        var parameter = command.CreateParameter();
+        parameter.ParameterName = name;
+        parameter.Value = value;
+        command.Parameters.Add(parameter);
+    }
+
+    private static async Task WarmupPersistenceAsync(
+        LigaFutbolDbContext db,
+        IConfiguration configuration,
+        CancellationToken cancellationToken)
+    {
+        var email = (configuration["SUPER_USER_EMAIL"] ?? "superadmin@ligafutbol.com").Trim().ToLowerInvariant();
+        var username = (configuration["SUPER_USER_USERNAME"] ?? "superadmin").Trim().ToLowerInvariant();
+
+        _ = await db.Usuarios
+            .Include(x => x.UsuarioRoles).ThenInclude(x => x.Rol)
+            .FirstOrDefaultAsync(x => x.Email == email || x.Username == username, cancellationToken);
+
+        db.ChangeTracker.Clear();
+        await db.SaveChangesAsync(cancellationToken);
+
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await transaction.RollbackAsync(cancellationToken);
+    }
+
     private static async Task SeedRolesAsync(LigaFutbolDbContext db, CancellationToken cancellationToken)
     {
+        var existingRoles = (await db.Roles
+            .AsNoTracking()
+            .Select(x => x.Nombre)
+            .ToListAsync(cancellationToken))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
         foreach (var rolNombre in RolSistema.Todos)
         {
-            if (!await db.Roles.AnyAsync(x => x.Nombre == rolNombre, cancellationToken))
+            if (existingRoles.Add(rolNombre))
             {
                 db.Roles.Add(new Rol
                 {
@@ -52,7 +222,10 @@ public sealed class DatabaseSeeder : IHostedService
             }
         }
 
-        await db.SaveChangesAsync(cancellationToken);
+        if (db.ChangeTracker.HasChanges())
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
     }
 
     private static async Task SeedPermissionsAsync(LigaFutbolDbContext db, CancellationToken cancellationToken)
@@ -64,13 +237,18 @@ public sealed class DatabaseSeeder : IHostedService
             "roles", "permisos", "sync_conflictos"
         };
         var actions = new[] { "ver", "crear", "editar", "eliminar", "exportar", "aprobar", "corregir", "cerrar", "firmar" };
+        var existingCodes = (await db.Permisos
+            .AsNoTracking()
+            .Select(x => x.Codigo)
+            .ToListAsync(cancellationToken))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         foreach (var module in modules)
         {
             foreach (var action in actions)
             {
                 var code = $"{module}.{action}";
-                if (!await db.Permisos.AnyAsync(x => x.Codigo == code, cancellationToken))
+                if (existingCodes.Add(code))
                 {
                     db.Permisos.Add(new Permiso
                     {
@@ -84,20 +262,35 @@ public sealed class DatabaseSeeder : IHostedService
             }
         }
 
-        await db.SaveChangesAsync(cancellationToken);
-
-        var superUsuario = await db.Roles.SingleAsync(x => x.Nombre == RolSistema.SuperUsuario, cancellationToken);
-        var allPermisos = await db.Permisos.ToListAsync(cancellationToken);
-
-        foreach (var permiso in allPermisos)
+        if (db.ChangeTracker.HasChanges())
         {
-            if (!await db.RolPermisos.AnyAsync(x => x.RolId == superUsuario.Id && x.PermisoId == permiso.Id, cancellationToken))
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
+        var superUsuarioId = await db.Roles
+            .Where(x => x.Nombre == RolSistema.SuperUsuario)
+            .Select(x => x.Id)
+            .SingleAsync(cancellationToken);
+        var allPermisoIds = await db.Permisos.AsNoTracking().Select(x => x.Id).ToListAsync(cancellationToken);
+        var assignedPermissionIds = (await db.RolPermisos
+            .AsNoTracking()
+            .Where(x => x.RolId == superUsuarioId)
+            .Select(x => x.PermisoId)
+            .ToListAsync(cancellationToken))
+            .ToHashSet();
+
+        foreach (var permisoId in allPermisoIds)
+        {
+            if (assignedPermissionIds.Add(permisoId))
             {
-                db.RolPermisos.Add(new RolPermiso { RolId = superUsuario.Id, PermisoId = permiso.Id });
+                db.RolPermisos.Add(new RolPermiso { RolId = superUsuarioId, PermisoId = permisoId });
             }
         }
 
-        await db.SaveChangesAsync(cancellationToken);
+        if (db.ChangeTracker.HasChanges())
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
     }
 
     private async Task<Usuario> SeedSuperUserAsync(
@@ -106,8 +299,8 @@ public sealed class DatabaseSeeder : IHostedService
         IPasswordHasher passwordHasher,
         CancellationToken cancellationToken)
     {
-        var email = configuration["SUPER_USER_EMAIL"] ?? "superadmin@ligafutbol.com";
-        var username = configuration["SUPER_USER_USERNAME"] ?? "superadmin";
+        var email = (configuration["SUPER_USER_EMAIL"] ?? "superadmin@ligafutbol.com").Trim().ToLowerInvariant();
+        var username = (configuration["SUPER_USER_USERNAME"] ?? "superadmin").Trim().ToLowerInvariant();
         var password = configuration["SUPER_USER_PASSWORD"] ?? "ChangeMe123";
 
         var superRole = await db.Roles.SingleAsync(x => x.Nombre == RolSistema.SuperUsuario, cancellationToken);
@@ -157,10 +350,15 @@ public sealed class DatabaseSeeder : IHostedService
             ("LOGS_INGRESO", "Reporte de logs de ingreso", "Logs"),
             ("AUDITORIA", "Reporte de auditoria", "Logs")
         };
+        var existingCodes = (await db.Reportes
+            .AsNoTracking()
+            .Select(x => x.Codigo)
+            .ToListAsync(cancellationToken))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         foreach (var (codigo, nombre, modulo) in reports)
         {
-            if (!await db.Reportes.AnyAsync(x => x.Codigo == codigo, cancellationToken))
+            if (existingCodes.Add(codigo))
             {
                 db.Reportes.Add(new Reporte
                 {
@@ -173,7 +371,10 @@ public sealed class DatabaseSeeder : IHostedService
             }
         }
 
-        await db.SaveChangesAsync(cancellationToken);
+        if (db.ChangeTracker.HasChanges())
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
     }
 
     private static async Task SeedDemoLeagueAsync(LigaFutbolDbContext db, Guid superUserId, CancellationToken cancellationToken)

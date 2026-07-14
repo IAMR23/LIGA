@@ -29,13 +29,13 @@ public sealed class TorneosController : ControllerBase
     [HttpGet]
     public async Task<IActionResult> Get(CancellationToken cancellationToken)
     {
-        return Ok(await _dbContext.Torneos.Where(x => !x.IsDeleted).OrderBy(x => x.Nombre).ToListAsync(cancellationToken));
+        return Ok(await _dbContext.Torneos.AsNoTracking().Where(x => !x.IsDeleted).OrderBy(x => x.Nombre).ToListAsync(cancellationToken));
     }
 
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> GetById(Guid id, CancellationToken cancellationToken)
     {
-        var torneo = await _dbContext.Torneos.FirstOrDefaultAsync(x => x.Id == id && !x.IsDeleted, cancellationToken);
+        var torneo = await _dbContext.Torneos.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id && !x.IsDeleted, cancellationToken);
         return torneo is null ? NotFound() : Ok(torneo);
     }
 
@@ -106,4 +106,3 @@ public sealed class TorneosController : ControllerBase
         return NoContent();
     }
 }
-

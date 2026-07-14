@@ -1,0 +1,145 @@
+<section class="page-stack">
+  <header class="page-heading">
+    <div>
+      <span class="eyebrow">Control del encuentro</span>
+      <h1>Eventos de partido</h1>
+      <p>Registra goles, tarjetas, sustituciones y observaciones del juego.</p>
+    </div>
+    @if (canCreate) {
+      <button class="button primary" type="button" (click)="create()">
+        <lucide-icon name="circle-plus" [size]="17"></lucide-icon>
+        Nuevo evento
+      </button>
+    }
+  </header>
+
+  <div class="toolbar event-toolbar">
+    <label class="filter-field">
+      <span>Partido</span>
+      <select [(ngModel)]="partidoFilter" (change)="load()">
+        <option value="">Todos los partidos</option>
+        @for (partido of partidos; track partido.id) {
+          <option [value]="partido.id">{{ matchName(partido) }} - {{ partido.fechaProgramada | date:'dd/MM/yyyy' }}</option>
+        }
+      </select>
+    </label>
+    <label class="search-field">
+      <lucide-icon name="search" [size]="17"></lucide-icon>
+      <input [(ngModel)]="search" placeholder="Buscar evento">
+    </label>
+    <button class="icon-button" type="button" title="Actualizar" aria-label="Actualizar" (click)="load()">
+      <lucide-icon name="refresh-cw" [size]="18"></lucide-icon>
+    </button>
+  </div>
+
+  @if (errorMessage && !formOpen) {
+    <p class="alert error">{{ errorMessage }}</p>
+  }
+
+  <div class="table-shell">
+    <table>
+      <thead>
+        <tr>
+          <th>Minuto</th>
+          <th>Evento</th>
+          <th>Partido</th>
+          <th>Equipo / jugador</th>
+          <th>Detalle</th>
+          @if (canCorrect || canDelete) { <th class="actions-column event-actions">Acciones</th> }
+        </tr>
+      </thead>
+      <tbody>
+        @for (item of filtered; track item.id) {
+          <tr>
+            <td><strong class="minute">{{ item.minuto }}'</strong></td>
+            <td><span class="status event-type" [class.warning]="item.tipo === 'TARJETA_AMARILLA'" [class.danger-status]="item.tipo === 'TARJETA_ROJA'">{{ typeLabel(item.tipo) }}</span></td>
+            <td><strong>{{ matchName(item.partido) }}</strong><small>{{ item.partido?.fechaProgramada | date:'dd/MM/yyyy HH:mm' }}</small></td>
+            <td><strong>{{ item.equipo?.nombre || '-' }}</strong><small>{{ item.jugador?.nombreCompleto || 'Sin jugador asociado' }}</small></td>
+            <td>{{ item.descripcion || '-' }}</td>
+            @if (canCorrect || canDelete) {
+              <td class="row-actions">
+                @if (canCorrect) {
+                  <button class="icon-button" type="button" title="Corregir evento" aria-label="Corregir evento" (click)="correct(item)">
+                    <lucide-icon name="edit-3" [size]="17"></lucide-icon>
+                  </button>
+                }
+                @if (canRemove(item)) {
+                  <button class="icon-button danger" type="button" title="Eliminar evento" aria-label="Eliminar evento" (click)="remove(item)">
+                    <lucide-icon name="trash-2" [size]="17"></lucide-icon>
+                  </button>
+                }
+              </td>
+            }
+          </tr>
+        }
+        @empty {
+          <tr><td [attr.colspan]="canCorrect || canDelete ? 6 : 5" class="empty-state">{{ loading ? 'Cargando...' : 'No hay eventos registrados.' }}</td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</section>
+
+@if (formOpen) {
+  <div class="modal-backdrop" (click)="closeForm()">
+    <section class="modal" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+      <header>
+        <div>
+          <span class="eyebrow">{{ correctingId ? 'Auditoria' : 'Nuevo registro' }}</span>
+          <h2>{{ correctingId ? 'Corregir evento' : 'Registrar evento' }}</h2>
+        </div>
+        <button class="icon-button" type="button" title="Cerrar" aria-label="Cerrar" (click)="closeForm()">
+          <lucide-icon name="x" [size]="19"></lucide-icon>
+        </button>
+      </header>
+      <form class="form-grid" [formGroup]="form" (ngSubmit)="save()">
+        @if (!correctingId) {
+          <label class="span-2">Partido
+            <select formControlName="partidoId" (change)="partidoChanged()">
+              @for (partido of availablePartidos; track partido.id) {
+                <option [value]="partido.id">{{ matchName(partido) }} - {{ partido.fechaProgramada | date:'dd/MM/yyyy HH:mm' }}</option>
+              }
+            </select>
+          </label>
+        } @else {
+          <label class="span-2">Partido
+            <input [value]="matchNameById(form.controls.partidoId.value)" readonly>
+          </label>
+        }
+        <label>Tipo
+          <select formControlName="tipo">
+            @for (tipo of tipos; track tipo.value) { <option [value]="tipo.value">{{ tipo.label }}</option> }
+          </select>
+        </label>
+        <label>Minuto
+          <input type="number" min="0" max="150" formControlName="minuto">
+        </label>
+        <label>Equipo
+          <select formControlName="equipoId" (change)="equipoChanged()">
+            <option value="">Sin equipo</option>
+            @for (equipo of participantTeams; track equipo.id) { <option [value]="equipo.id">{{ equipo.nombre }}</option> }
+          </select>
+        </label>
+        <label>Jugador
+          <select formControlName="jugadorId">
+            <option value="">Sin jugador</option>
+            @for (jugador of availablePlayers; track jugador.id) { <option [value]="jugador.id">{{ jugador.nombreCompleto }}</option> }
+          </select>
+        </label>
+        <label class="span-2">Descripcion
+          <textarea rows="3" formControlName="descripcion"></textarea>
+        </label>
+        @if (correctingId) {
+          <label class="span-2">Motivo de la correccion
+            <textarea rows="2" formControlName="motivo"></textarea>
+          </label>
+        }
+        @if (errorMessage) { <p class="form-error span-2">{{ errorMessage }}</p> }
+        <footer class="span-2">
+          <button class="button secondary" type="button" (click)="closeForm()">Cancelar</button>
+          <button class="button primary" type="submit" [disabled]="saving">{{ saving ? 'Guardando...' : (correctingId ? 'Aplicar correccion' : 'Guardar') }}</button>
+        </footer>
+      </form>
+    </section>
+  </div>
+}

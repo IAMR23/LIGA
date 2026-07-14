@@ -8,6 +8,7 @@ using LigaFutbol.Infrastructure.UnitOfWork;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 
 namespace LigaFutbol.Infrastructure;
 
@@ -39,6 +40,21 @@ public static class DependencyInjection
         var user = configuration["DATABASE_USER"] ?? configuration["POSTGRES_USER"] ?? "liga_user";
         var password = configuration["DATABASE_PASSWORD"] ?? configuration["POSTGRES_PASSWORD"] ?? "liga_password";
 
-        return $"Host={host};Port={port};Database={database};Username={user};Password={password}";
+        var connectionString = new NpgsqlConnectionStringBuilder
+        {
+            Host = host,
+            Port = int.Parse(port),
+            Database = database,
+            Username = user,
+            Password = password,
+            Pooling = true
+        };
+
+        if (Enum.TryParse<SslMode>(configuration["DATABASE_SSL_MODE"], true, out var sslMode))
+        {
+            connectionString.SslMode = sslMode;
+        }
+
+        return connectionString.ConnectionString;
     }
 }

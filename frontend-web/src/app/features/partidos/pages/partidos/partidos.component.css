@@ -1,1 +1,6 @@
 .score { display: inline-block; margin: 0 7px; color: var(--primary); }
+.match-actions { width: 158px; }
+.state-modal { width: min(100%, 480px); }
+.match-summary { display: grid; gap: 4px; margin: 0; padding: 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-muted); }
+.match-summary span { color: var(--muted); font-size: 12px; }
+textarea { resize: vertical; }

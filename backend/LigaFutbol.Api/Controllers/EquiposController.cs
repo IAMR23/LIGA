@@ -12,7 +12,7 @@ public sealed record EquipoRequest(Guid TorneoId, string Nombre, string? Siglas,
 
 [ApiController]
 [Route("api/equipos")]
-[Authorize(Roles = "SUPER_USUARIO,ADMIN,DELEGADO")]
+[Authorize(Roles = "SUPER_USUARIO,ADMIN,DELEGADO,ARBITRO")]
 public sealed class EquiposController : ControllerBase
 {
     private readonly LigaFutbolDbContext _dbContext;
@@ -29,7 +29,7 @@ public sealed class EquiposController : ControllerBase
     [HttpGet]
     public async Task<IActionResult> Get(CancellationToken cancellationToken)
     {
-        var equipos = await _dbContext.Equipos.Include(x => x.Torneo).Where(x => !x.IsDeleted).OrderBy(x => x.Nombre).ToListAsync(cancellationToken);
+        var equipos = await _dbContext.Equipos.AsNoTracking().Include(x => x.Torneo).Where(x => !x.IsDeleted).OrderBy(x => x.Nombre).ToListAsync(cancellationToken);
         return Ok(equipos);
     }
 

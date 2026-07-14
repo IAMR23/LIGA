@@ -1,0 +1,16 @@
+.event-toolbar { justify-content: flex-start; }
+.event-toolbar .search-field { margin-left: auto; }
+.filter-field { display: flex; align-items: center; gap: 9px; color: var(--muted); font-size: 12px; font-weight: 700; }
+.filter-field select { min-width: 250px; height: 36px; padding: 0 9px; border: 1px solid var(--border); border-radius: 5px; background: white; color: var(--text); }
+.minute { color: var(--primary); font-size: 16px; }
+.event-actions { width: 116px; }
+.event-type.warning { background: #fff2c7; color: #765800; }
+.event-type.danger-status { background: #ffe2df; color: #9b1c13; }
+textarea { resize: vertical; }
+
+@media (max-width: 760px) {
+  .event-toolbar { align-items: stretch; flex-wrap: wrap; }
+  .event-toolbar .search-field { order: 3; width: 100%; margin-left: 0; }
+  .filter-field { flex: 1 1 260px; }
+  .filter-field select { width: 100%; min-width: 0; }
+}

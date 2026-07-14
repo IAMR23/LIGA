@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using LigaFutbol.Application.Auth.DTOs;
 using LigaFutbol.Application.Common.Exceptions;
 using LigaFutbol.Application.Common.Interfaces;
@@ -5,6 +6,7 @@ using LigaFutbol.Domain.Entities;
 using LigaFutbol.Domain.Enums;
 using LigaFutbol.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace LigaFutbol.Infrastructure.Auth;
 
@@ -16,6 +18,7 @@ public sealed class AuthService : IAuthService
     private readonly ICurrentUserService _currentUserService;
     private readonly IDateTimeService _dateTimeService;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly ILogger<AuthService> _logger;
 
     public AuthService(
         LigaFutbolDbContext dbContext,
@@ -23,7 +26,8 @@ public sealed class AuthService : IAuthService
         ITokenService tokenService,
         ICurrentUserService currentUserService,
         IDateTimeService dateTimeService,
-        IUnitOfWork unitOfWork)
+        IUnitOfWork unitOfWork,
+        ILogger<AuthService> logger)
     {
         _dbContext = dbContext;
         _passwordHasher = passwordHasher;
@@ -31,14 +35,17 @@ public sealed class AuthService : IAuthService
         _currentUserService = currentUserService;
         _dateTimeService = dateTimeService;
         _unitOfWork = unitOfWork;
+        _logger = logger;
     }
 
     public async Task<AuthResponse> LoginAsync(LoginRequest request, CancellationToken cancellationToken = default)
     {
+        var loginStartedAt = Stopwatch.GetTimestamp();
         var normalized = request.UsuarioOCorreo.Trim().ToLowerInvariant();
         var user = await _dbContext.Usuarios
             .Include(x => x.UsuarioRoles).ThenInclude(x => x.Rol)
-            .FirstOrDefaultAsync(x => x.Email.ToLower() == normalized || x.Username.ToLower() == normalized, cancellationToken);
+            .FirstOrDefaultAsync(x => x.Email == normalized || x.Username == normalized, cancellationToken);
+        var queryMs = Stopwatch.GetElapsedTime(loginStartedAt).TotalMilliseconds;
 
         if (user is null)
         {
@@ -52,13 +59,17 @@ public sealed class AuthService : IAuthService
             throw new UnauthorizedAppException("Usuario inactivo");
         }
 
-        if (!_passwordHasher.Verify(request.Password, user.PasswordHash))
+        var passwordStartedAt = Stopwatch.GetTimestamp();
+        var passwordIsValid = _passwordHasher.Verify(request.Password, user.PasswordHash);
+        var passwordMs = Stopwatch.GetElapsedTime(passwordStartedAt).TotalMilliseconds;
+        if (!passwordIsValid)
         {
             await RegisterLoginLogAsync(user, request, false, "Contraseña incorrecta", cancellationToken);
             throw new UnauthorizedAppException();
         }
 
         await _unitOfWork.BeginTransactionAsync(cancellationToken);
+        var transactionStartedAt = Stopwatch.GetTimestamp();
         try
         {
             var tokenIssue = await IssueTokensAsync(user, request.DeviceId, request.Platform, cancellationToken);
@@ -66,6 +77,16 @@ public sealed class AuthService : IAuthService
             await RegisterLoginLogAsync(user, request, true, null, cancellationToken, saveImmediately: false);
             await _unitOfWork.SaveChangesAsync(cancellationToken);
             await _unitOfWork.CommitAsync(cancellationToken);
+            var totalMs = Stopwatch.GetElapsedTime(loginStartedAt).TotalMilliseconds;
+            if (totalMs >= 500)
+            {
+                _logger.LogWarning(
+                    "Login lento: total {TotalMs:F1} ms, consulta {QueryMs:F1} ms, PBKDF2 {PasswordMs:F1} ms, transaccion {TransactionMs:F1} ms",
+                    totalMs,
+                    queryMs,
+                    passwordMs,
+                    Stopwatch.GetElapsedTime(transactionStartedAt).TotalMilliseconds);
+            }
             return tokenIssue.Response;
         }
         catch
