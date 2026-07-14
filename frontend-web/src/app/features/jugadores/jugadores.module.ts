@@ -1,0 +1,2 @@
+import { NgModule } from '@angular/core'; import { FormsModule } from '@angular/forms'; import { SharedModule } from '../../shared/shared.module'; import { JugadoresRoutingModule } from './jugadores-routing.module'; import { JugadoresComponent } from './pages/jugadores/jugadores.component';
+@NgModule({ declarations: [JugadoresComponent], imports: [SharedModule, FormsModule, JugadoresRoutingModule] }) export class JugadoresModule {}

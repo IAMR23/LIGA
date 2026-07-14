@@ -1,0 +1,17 @@
+<main class="onboarding">
+  <nav>
+    <a class="brand" routerLink="/onboarding"><span>LF</span><strong>LigaFutbol</strong></a>
+    <a class="login-link" routerLink="/login" title="Ingresar" aria-label="Ingresar">
+      <lucide-icon name="users" [size]="21"></lucide-icon>
+    </a>
+  </nav>
+  <section>
+    <span class="eyebrow">Gestion deportiva integral</span>
+    <h1>LigaFutbol</h1>
+    <p>Organiza la competencia, registra cada partido y consulta resultados desde un solo lugar.</p>
+    <div class="features">
+      @for (feature of features; track feature) { <span>{{ feature }}</span> }
+    </div>
+    <a class="button primary" routerLink="/login">Ingresar al sistema</a>
+  </section>
+</main>

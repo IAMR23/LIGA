@@ -34,11 +34,11 @@ Backend:
 
 Frontend Web:
 
-* React.
-* Vite.
+* Angular.
+* Angular CLI.
 * TypeScript.
-* Axios.
-* TanStack React Query.
+* HttpClient e interceptores.
+* RxJS.
 * Clean Architecture por features/módulos.
 * Rutas protegidas por autenticación y roles.
 
@@ -120,8 +120,8 @@ Authorization: Bearer {token}
 
 Frontend Web:
 
-* Crear cliente HTTP con Axios.
-* Crear authInterceptor para agregar token.
+* Crear cliente HTTP con HttpClient.
+* Crear HttpInterceptor para agregar token.
 * Si el access token expira, intentar refresh token.
 * Si refresh token falla, cerrar sesión y redirigir a /login.
 * No guardar refresh token en localStorage si hay una alternativa más segura.
@@ -1018,7 +1018,7 @@ El GlobalExceptionMiddleware debe:
 * No exponer stack trace en producción.
 
 ==================================================
-FRONTEND WEB - REACT + VITE
+FRONTEND WEB - ANGULAR MODULAR
 ===========================
 
 Crear estructura:
@@ -1026,72 +1026,43 @@ Crear estructura:
 frontend-web/
 ├── src/
 │   ├── app/
-│   │   ├── routes/
-│   │   ├── providers/
-│   │   └── store/
-│   │
-│   ├── shared/
-│   │   ├── api/
-│   │   │   ├── httpClient.ts
-│   │   │   └── authInterceptor.ts
-│   │   ├── components/
-│   │   ├── layouts/
-│   │   ├── guards/
-│   │   │   ├── AuthGuard.tsx
-│   │   │   └── RoleGuard.tsx
-│   │   ├── hooks/
-│   │   └── types/
-│   │
-│   ├── features/
-│   │   ├── onboarding/
-│   │   │   ├── pages/
-│   │   │   │   └── OnboardingPage.tsx
+│   │   ├── app.module.ts
+│   │   ├── app-routing.module.ts
+│   │   ├── core/
+│   │   │   ├── guards/
+│   │   │   ├── interceptors/
+│   │   │   ├── models/
+│   │   │   └── services/
+│   │   ├── shared/
 │   │   │   ├── components/
-│   │   │   └── types/
-│   │   │
-│   │   ├── auth/
-│   │   │   ├── pages/
-│   │   │   │   ├── LoginPage.tsx
-│   │   │   │   ├── RegisterPage.tsx
-│   │   │   │   ├── ForgotPasswordPage.tsx
-│   │   │   │   └── ResetPasswordPage.tsx
-│   │   │   ├── services/
-│   │   │   ├── hooks/
-│   │   │   └── types/
-│   │   │
-│   │   ├── dashboard/
-│   │   ├── torneos/
-│   │   ├── equipos/
-│   │   ├── jugadores/
-│   │   ├── partidos/
-│   │   ├── partido-eventos/
-│   │   ├── arbitraje/
-│   │   ├── vocalia/
-│   │   ├── sanciones/
-│   │   ├── pagos/
-│   │   ├── estadisticas/
-│   │   ├── reportes/
-│   │   │   ├── pages/
-│   │   │   │   └── ReportLibraryPage.tsx
-│   │   │   ├── components/
-│   │   │   ├── services/
-│   │   │   ├── hooks/
-│   │   │   └── types/
-│   │   │
-│   │   ├── logs/
-│   │   │   ├── pages/
-│   │   │   │   ├── AuditLogsPage.tsx
-│   │   │   │   ├── LoginLogsPage.tsx
-│   │   │   │   ├── ErrorLogsPage.tsx
-│   │   │   │   └── SyncLogsPage.tsx
-│   │   │   ├── services/
-│   │   │   └── types/
-│   │   │
-│   │   ├── sync-conflictos/
-│   │   ├── usuarios/
-│   │   └── roles/
-│   │
-│   └── main.tsx
+│   │   │   ├── layouts/
+│   │   │   └── shared.module.ts
+│   │   └── features/
+│   │       ├── onboarding/
+│   │       ├── auth/
+│   │       ├── dashboard/
+│   │       ├── torneos/
+│   │       ├── equipos/
+│   │       ├── jugadores/
+│   │       ├── partidos/
+│   │       ├── partido-eventos/
+│   │       ├── arbitraje/
+│   │       ├── vocalia/
+│   │       ├── sanciones/
+│   │       ├── pagos/
+│   │       ├── estadisticas/
+│   │       ├── reportes/
+│   │       ├── logs/
+│   │       ├── sync-conflictos/
+│   │       ├── usuarios/
+│   │       └── roles/
+│   ├── environments/
+│   ├── index.html
+│   ├── styles.css
+│   └── main.ts
+├── angular.json
+├── package.json
+└── tsconfig.json
 
 El frontend debe:
 
@@ -1103,7 +1074,7 @@ El frontend debe:
 * Tener reset password full screen.
 * Proteger rutas privadas con AuthGuard.
 * Proteger rutas por rol con RoleGuard.
-* Agregar token automáticamente en Axios.
+* Agregar token automáticamente mediante HttpInterceptor.
 * Intentar refresh token cuando expire el access token.
 * Cerrar sesión si falla el refresh token.
 * Mostrar opción de reportes solo a roles autorizados.
@@ -1234,8 +1205,10 @@ ASP.NET Core no carga archivos .env automáticamente. Implementar una de estas o
 
 Frontend .env.example:
 
-VITE_API_URL=http://localhost:5000/api
-VITE_APP_NAME=LigaFutbol
+API_URL=http://localhost:5000/api
+APP_NAME=LigaFutbol
+
+En desarrollo Angular toma estos valores desde `src/environments/environment.ts`.
 
 Mobile .env.example:
 
@@ -1302,7 +1275,7 @@ El proyecto será aceptado si:
 23. Existe sync_operations.
 24. Existe sync_conflicts.
 25. Existe sync_logs.
-26. El frontend usa Axios interceptor para enviar token.
+26. El frontend usa HttpInterceptor para enviar token.
 27. La app móvil usa token en todas las peticiones protegidas.
 28. Si el token expira, se intenta refresh token.
 29. Si falla cualquier operación crítica, se hace rollback.

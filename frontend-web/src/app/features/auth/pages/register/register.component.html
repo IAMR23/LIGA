@@ -1,0 +1,12 @@
+<app-auth-shell title="Registro" subtitle="Crea una cuenta para solicitar acceso a la liga.">
+  <form class="form-stack" [formGroup]="form" (ngSubmit)="submit()">
+    <label>Nombre completo<input formControlName="nombreCompleto" autocomplete="name"></label>
+    <label>Correo<input formControlName="email" type="email" autocomplete="email"></label>
+    <label>Usuario<input formControlName="username" autocomplete="username"></label>
+    <label>Contrasena<input formControlName="password" type="password" autocomplete="new-password"></label>
+    <label>Confirmar contrasena<input formControlName="confirmPassword" type="password" autocomplete="new-password"></label>
+    @if (errorMessage) { <p class="form-error">{{ errorMessage }}</p> }
+    <button class="button primary full" type="submit" [disabled]="loading">{{ loading ? 'Registrando...' : 'Registrarse' }}</button>
+    <div class="auth-links"><a routerLink="/login">Ya tengo cuenta</a></div>
+  </form>
+</app-auth-shell>

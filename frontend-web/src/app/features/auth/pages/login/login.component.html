@@ -1,0 +1,16 @@
+<app-auth-shell title="Ingresar" subtitle="Accede al panel segun el rol que tienes asignado.">
+  <form class="form-stack" [formGroup]="form" (ngSubmit)="submit()">
+    <label>Usuario o correo<input formControlName="usuarioOCorreo" autocomplete="username"></label>
+    <label>Contrasena
+      <span class="password-field">
+        <input formControlName="password" [type]="showPassword ? 'text' : 'password'" autocomplete="current-password">
+        <button class="icon-button input-action" type="button" [attr.aria-label]="showPassword ? 'Ocultar contrasena' : 'Mostrar contrasena'" (click)="showPassword = !showPassword">
+          <lucide-icon [name]="showPassword ? 'eye-off' : 'eye'" [size]="18"></lucide-icon>
+        </button>
+      </span>
+    </label>
+    @if (errorMessage) { <p class="form-error">{{ errorMessage }}</p> }
+    <button class="button primary full" type="submit" [disabled]="loading">{{ loading ? 'Ingresando...' : 'Ingresar' }}</button>
+    <div class="auth-links"><a routerLink="/forgot-password">Recuperar contrasena</a><a routerLink="/register">Registrarse</a></div>
+  </form>
+</app-auth-shell>

@@ -1,0 +1,11 @@
+<section class="page-stack">
+  <header class="page-heading">
+    <div><span class="eyebrow">Vista general</span><h1>Hola, {{ tokenStorage.session?.nombreCompleto }}</h1><p>Administra la actividad deportiva de la liga.</p></div>
+  </header>
+  <div class="quick-grid">
+    <a routerLink="/torneos"><lucide-icon name="trophy" [size]="22"></lucide-icon><strong>Torneos</strong><span>Configura competencias y fechas</span></a>
+    <a routerLink="/equipos"><lucide-icon name="shield" [size]="22"></lucide-icon><strong>Equipos</strong><span>Gestiona clubes participantes</span></a>
+    <a routerLink="/jugadores"><lucide-icon name="users" [size]="22"></lucide-icon><strong>Jugadores</strong><span>Administra plantillas</span></a>
+    <a routerLink="/partidos"><lucide-icon name="calendar-days" [size]="22"></lucide-icon><strong>Partidos</strong><span>Programa encuentros</span></a>
+  </div>
+</section>

@@ -1,0 +1,13 @@
+<main class="auth-screen">
+  <section class="auth-panel" [attr.aria-label]="title">
+    <a class="brand" routerLink="/onboarding">
+      <span class="brand-mark">LF</span>
+      <strong>LigaFutbol</strong>
+    </a>
+    <header>
+      <h1>{{ title }}</h1>
+      <p>{{ subtitle }}</p>
+    </header>
+    <ng-content></ng-content>
+  </section>
+</main>

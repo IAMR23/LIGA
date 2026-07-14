@@ -1,0 +1,2 @@
+import { NgModule } from '@angular/core'; import { FormsModule } from '@angular/forms'; import { SharedModule } from '../../shared/shared.module'; import { EquiposRoutingModule } from './equipos-routing.module'; import { EquiposComponent } from './pages/equipos/equipos.component';
+@NgModule({ declarations: [EquiposComponent], imports: [SharedModule, FormsModule, EquiposRoutingModule] }) export class EquiposModule {}

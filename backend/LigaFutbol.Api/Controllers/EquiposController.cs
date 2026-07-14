@@ -53,5 +53,56 @@ public sealed class EquiposController : ControllerBase
             throw;
         }
     }
-}
 
+    [HttpPut("{id:guid}")]
+    [Authorize(Roles = "SUPER_USUARIO,ADMIN")]
+    public async Task<IActionResult> Update(Guid id, EquipoRequest request, CancellationToken cancellationToken)
+    {
+        var equipo = await _dbContext.Equipos.FirstOrDefaultAsync(x => x.Id == id && !x.IsDeleted, cancellationToken);
+        if (equipo is null) return NotFound();
+
+        await _unitOfWork.BeginTransactionAsync(cancellationToken);
+        try
+        {
+            var before = new { equipo.TorneoId, equipo.Nombre, equipo.Siglas, equipo.ColorPrincipal, equipo.Activo };
+            equipo.TorneoId = request.TorneoId;
+            equipo.Nombre = request.Nombre.Trim();
+            equipo.Siglas = request.Siglas?.Trim();
+            equipo.ColorPrincipal = request.ColorPrincipal;
+            equipo.Activo = request.Activo;
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+            await _auditService.RegisterAsync("equipos", equipo.Id, AuditAction.Update, before, equipo, cancellationToken);
+            await _unitOfWork.CommitAsync(cancellationToken);
+            return Ok(equipo);
+        }
+        catch
+        {
+            await _unitOfWork.RollbackAsync(cancellationToken);
+            throw;
+        }
+    }
+
+    [HttpDelete("{id:guid}")]
+    [Authorize(Roles = "SUPER_USUARIO,ADMIN")]
+    public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken)
+    {
+        var equipo = await _dbContext.Equipos.FirstOrDefaultAsync(x => x.Id == id && !x.IsDeleted, cancellationToken);
+        if (equipo is null) return NotFound();
+
+        await _unitOfWork.BeginTransactionAsync(cancellationToken);
+        try
+        {
+            equipo.IsDeleted = true;
+            equipo.DeletedAt = DateTime.UtcNow;
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+            await _auditService.RegisterAsync("equipos", equipo.Id, AuditAction.Delete, valoresAnteriores: equipo, cancellationToken: cancellationToken);
+            await _unitOfWork.CommitAsync(cancellationToken);
+            return NoContent();
+        }
+        catch
+        {
+            await _unitOfWork.RollbackAsync(cancellationToken);
+            throw;
+        }
+    }
+}

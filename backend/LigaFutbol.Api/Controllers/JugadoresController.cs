@@ -61,5 +61,58 @@ public sealed class JugadoresController : ControllerBase
             throw;
         }
     }
-}
 
+    [HttpPut("{id:guid}")]
+    [Authorize(Roles = "SUPER_USUARIO,ADMIN")]
+    public async Task<IActionResult> Update(Guid id, JugadorRequest request, CancellationToken cancellationToken)
+    {
+        var jugador = await _dbContext.Jugadores.FirstOrDefaultAsync(x => x.Id == id && !x.IsDeleted, cancellationToken);
+        if (jugador is null) return NotFound();
+
+        await _unitOfWork.BeginTransactionAsync(cancellationToken);
+        try
+        {
+            var before = new { jugador.EquipoId, jugador.UsuarioId, jugador.NombreCompleto, jugador.Documento, jugador.NumeroCamiseta, jugador.Posicion, jugador.Activo };
+            jugador.EquipoId = request.EquipoId;
+            jugador.UsuarioId = request.UsuarioId;
+            jugador.NombreCompleto = request.NombreCompleto.Trim();
+            jugador.Documento = request.Documento?.Trim();
+            jugador.NumeroCamiseta = request.NumeroCamiseta;
+            jugador.Posicion = request.Posicion?.Trim();
+            jugador.Activo = request.Activo;
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+            await _auditService.RegisterAsync("jugadores", jugador.Id, AuditAction.Update, before, jugador, cancellationToken);
+            await _unitOfWork.CommitAsync(cancellationToken);
+            return Ok(jugador);
+        }
+        catch
+        {
+            await _unitOfWork.RollbackAsync(cancellationToken);
+            throw;
+        }
+    }
+
+    [HttpDelete("{id:guid}")]
+    [Authorize(Roles = "SUPER_USUARIO,ADMIN")]
+    public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken)
+    {
+        var jugador = await _dbContext.Jugadores.FirstOrDefaultAsync(x => x.Id == id && !x.IsDeleted, cancellationToken);
+        if (jugador is null) return NotFound();
+
+        await _unitOfWork.BeginTransactionAsync(cancellationToken);
+        try
+        {
+            jugador.IsDeleted = true;
+            jugador.DeletedAt = DateTime.UtcNow;
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+            await _auditService.RegisterAsync("jugadores", jugador.Id, AuditAction.Delete, valoresAnteriores: jugador, cancellationToken: cancellationToken);
+            await _unitOfWork.CommitAsync(cancellationToken);
+            return NoContent();
+        }
+        catch
+        {
+            await _unitOfWork.RollbackAsync(cancellationToken);
+            throw;
+        }
+    }
+}

@@ -1,0 +1,38 @@
+<div class="app-shell" [class.sidebar-open]="sidebarOpen">
+  <button class="sidebar-backdrop" type="button" aria-label="Cerrar menu" (click)="closeSidebar()"></button>
+
+  <aside class="sidebar">
+    <div class="brand">
+      <span class="brand-mark">LF</span>
+      <span><strong>LigaFutbol</strong><small>Administracion</small></span>
+    </div>
+
+    <nav aria-label="Navegacion principal">
+      @for (item of visibleNavigation; track item.route) {
+        <a [routerLink]="item.route" routerLinkActive="active" (click)="closeSidebar()">
+          <lucide-icon [name]="item.icon" [size]="18"></lucide-icon>
+          <span>{{ item.label }}</span>
+        </a>
+      }
+    </nav>
+  </aside>
+
+  <section class="main-shell">
+    <header class="topbar">
+      <button class="icon-button menu-button" type="button" title="Abrir menu" aria-label="Abrir menu" (click)="sidebarOpen = true">
+        <lucide-icon name="menu" [size]="20"></lucide-icon>
+      </button>
+      <div class="session">
+        <span>{{ tokenStorage.session?.roles?.[0] ?? 'PUBLICO' }}</span>
+        <strong>{{ tokenStorage.session?.nombreCompleto ?? 'Usuario' }}</strong>
+      </div>
+      <button class="icon-button" type="button" title="Cerrar sesion" aria-label="Cerrar sesion" [disabled]="loggingOut" (click)="logout()">
+        <lucide-icon name="log-out" [size]="19"></lucide-icon>
+      </button>
+    </header>
+
+    <main class="content">
+      <router-outlet></router-outlet>
+    </main>
+  </section>
+</div>

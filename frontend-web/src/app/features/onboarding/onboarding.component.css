@@ -1,0 +1,12 @@
+.onboarding { min-height: 100vh; position: relative; color: white; background: linear-gradient(90deg, rgba(7,27,20,.92), rgba(7,27,20,.55)), url('https://images.unsplash.com/photo-1579952363873-27f3bade9f55?auto=format&fit=crop&w=1800&q=82') center/cover; }
+nav { height: 76px; display: flex; align-items: center; justify-content: space-between; padding: 0 clamp(22px, 6vw, 86px); }
+.brand { display: flex; align-items: center; gap: 10px; color: white; text-decoration: none; }
+.brand span { width: 34px; height: 34px; display: grid; place-items: center; background: #2f9e77; border-radius: 6px; font-weight: 800; }
+.login-link { width: 42px; height: 42px; display: grid; place-items: center; color: white; border: 1px solid rgba(255,255,255,.55); border-radius: 50%; }
+section { min-height: calc(100vh - 76px); display: flex; flex-direction: column; justify-content: center; align-items: flex-start; max-width: 720px; padding: 20px clamp(22px, 8vw, 120px) 12vh; }
+.eyebrow { color: #8ee0c2; font-size: 12px; font-weight: 700; text-transform: uppercase; }
+h1 { margin: 12px 0; font-size: clamp(52px, 8vw, 96px); line-height: .95; }
+p { max-width: 620px; margin: 0; font-size: 20px; line-height: 1.55; color: #e0eee9; }
+.features { display: flex; flex-wrap: wrap; gap: 8px; margin: 28px 0; }
+.features span { padding: 7px 10px; border: 1px solid rgba(255,255,255,.35); border-radius: 4px; font-size: 13px; }
+@media (max-width: 600px) { section { justify-content: flex-end; padding-bottom: 10vh; } p { font-size: 17px; } }
